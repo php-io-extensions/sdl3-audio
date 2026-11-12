@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: PHP ${{ matrix.php }} ${{ matrix.ts }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        php: ['8.4', '8.5']
+        ts: [nts, zts]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out ext-sdl3
+        uses: actions/checkout@v4
+        with:
+          repository: php-io-extensions/sdl3
+          path: sdl3
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer
+        env:
+          phpts: ${{ matrix.ts == 'zts' && 'ts' || 'nts' }}
+
+      - name: Install SDL 3 (Linux)
+        if: runner.os == 'Linux'
+        id: sdl
+        uses: libsdl-org/setup-sdl@v1
+        with:
+          version: 3-latest
+          pre-release: false
+          build-type: Release
+          install-linux-dependencies: true
+          add-to-environment: true
+
+      - name: Point pkg-config at SDL 3 (Linux)
+        if: runner.os == 'Linux'
+        run: echo "PKG_CONFIG_PATH=${{ steps.sdl.outputs.prefix }}/lib/pkgconfig:${{ steps.sdl.outputs.prefix }}/lib64/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Install SDL 3 (macOS)
+        if: runner.os == 'macOS'
+        run: brew install sdl3 pkgconf
+
+      - name: Build and install ext-sdl3 (the .so and the php_sdl3_api.h sdl3-audio compiles against)
+        working-directory: sdl3
+        run: |
+          phpize
+          ./configure --enable-sdl3
+          make -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+          sudo make install
+
+      - name: Build and install
+        run: |
+          phpize
+          ./configure --enable-sdl3-audio
+          make -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+          sudo make install
+
+      - name: Load
+        run: |
+          php -n -d extension="$PWD/sdl3/modules/sdl3.so" -d extension="$PWD/modules/sdl3_audio.so" -r 'exit(extension_loaded("sdl3_audio") ? 0 : 1);'
+          php -n -d extension="$PWD/sdl3/modules/sdl3.so" -d extension="$PWD/modules/sdl3_audio.so" --ri sdl3_audio
+
+      - name: Test
+        # The lifecycle and probe tests start child PHP processes that load both modules from
+        # extension_dir, so both are installed there and enabled through an extra ini scan
+        # directory. phpunit.xml puts SDL on its dummy output: no audio device is needed. The
+        # hardware group (a tone on the real output) is excluded.
+        run: |
+          composer install --no-interaction --no-progress
+          mkdir -p "$RUNNER_TEMP/php-ini"
+          printf 'extension=sdl3\nextension=sdl3_audio\n' > "$RUNNER_TEMP/php-ini/30-sdl3_audio.ini"
+          PHP_INI_SCAN_DIR=":$RUNNER_TEMP/php-ini" php -d memory_limit=128M vendor/bin/pest --ci

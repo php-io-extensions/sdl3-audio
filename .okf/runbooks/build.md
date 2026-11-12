@@ -29,5 +29,9 @@ Copy both trees (`COPYFILE_DISABLE=1 tar --no-xattrs`, piped through `fnk`), run
 * `vendor/bin/pest --group=hardware` plays 1 s of 440 Hz on the real default output (the Pi's HDMI speaker).
 * `zhp scripts/support.php --check` (also `SupportTest`); `zhp scripts/support.php` rewrites `SUPPORT.md`. On the Pi, run it with `PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig` so it reads the distro header, not `/usr/local`'s.
 
+# CI
+
+* `.github/workflows/ci.yml`: ubuntu-24.04 and macos-15, PHP 8.4 and 8.5, NTS and ZTS. SDL from `libsdl-org/setup-sdl` (3-latest) on Linux, Homebrew on macOS. It checks out `php-io-extensions/sdl3`, builds and `make install`s it (the `.so` and `php_sdl3_api.h`), then builds and installs this module, so the tests find both in `extension_dir`. The suite runs on SDL's dummy output; the hardware group is excluded.
+
 [^mac]: mac
 [^debian]: debian

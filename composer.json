@@ -1,0 +1,52 @@
+{
+    "name": "php-io-extensions/sdl3-audio",
+    "type": "php-ext",
+    "description": "1:1 PHP bindings of SDL 3's audio API (SDL_audio.h), built on ext-sdl3",
+    "keywords": [
+        "sdl3",
+        "sdl",
+        "audio",
+        "php-ext"
+    ],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Project Saturn Studios, LLC",
+            "email": "info@projectsaturnstudios.com"
+        }
+    ],
+    "require": {
+        "php": ">=8.4",
+        "ext-sdl3": "^0.11.2"
+    },
+    "require-dev": {
+        "pestphp/pest": "^4.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.11.x-dev"
+        }
+    },
+    "php-ext": {
+        "extension-name": "sdl3_audio",
+        "priority": 30,
+        "support-zts": true,
+        "support-nts": true,
+        "os-families": [
+            "linux",
+            "darwin"
+        ],
+        "configure-options": [
+            {
+                "name": "enable-sdl3-audio",
+                "description": "Enable the SDL 3 audio bindings",
+                "needs-value": false
+            }
+        ]
+    }
+}
